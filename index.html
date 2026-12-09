@@ -134,7 +134,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid va
     <p class="ex-msg" id="exMsg">누를 때마다 문제를 새로 골라 시험지를 만들어요. 받은 파일을 열면 인쇄 창이 바로 떠요(PDF로 저장도 가능).</p>
     <div class="pv hide" id="pv"><p class="pv-cap">미리보기 · 실제 인쇄는 A4 2단으로 나와요</p><div id="pvIn"><div class="paper" id="paper"></div></div></div>
   </section>
-  <p class="note">모든 문제는 교재 문제를 옮긴 것이 아니라, 교재 단원과 2022 개정 교육과정에 맞춰 새로 만든 연습 문제예요. 풀이 기록과 오답노트는 이 브라우저에만 저장돼요.</p>
+  <p class="note">모든 문제는 교재 문제를 옮긴 것이 아니라, 교재 단원과 2022 개정 교육과정에 맞춰 새로 만든 연습 문제예요. 오답노트는 이 브라우저에 저장돼요.</p>
 </main>
 
 <!-- ── 문제 풀이 화면 ── -->
@@ -281,7 +281,7 @@ BANK.forEach(q => q.id = hash(q.s + q.q));
 const byId = Object.fromEntries(BANK.map(q => [q.id, q]));
 const regGen = q => {q.id = hash('g' + q.s + q.key); byId[q.id] = q; return q};
 
-/* 저장(이 브라우저에만) */
+/* 저장 */
 const store = {
   get(k, d){try{const v=localStorage.getItem('qb-'+k);return v?JSON.parse(v):d}catch(e){return d}},
   set(k, v){try{localStorage.setItem('qb-'+k, JSON.stringify(v))}catch(e){}}
@@ -365,6 +365,7 @@ let S = null; // 현재 세션
 function begin(list, mode, label, fromWrong){
   if(!list.length) return;
   S = {mode, label, fromWrong:!!fromWrong, i:0, items:list.map(q => ({q, order: q.t==='mc' ? (q.fix ? q.o.map((_,k)=>k) : shuffle(q.o.map((_,k)=>k))) : null, ans:null, checked:false, ok:null}))};
+  S.t0 = Date.now();
   show('vQuiz'); renderQ();
 }
 function isRight(it){
@@ -450,7 +451,7 @@ $('next').onclick = () => {
 };
 $('prev').onclick = () => {if(S.i>0){S.i--; renderQ()}};
 $('track').onclick = e => {const b=e.target.closest('[data-k]'); if(b){S.i=+b.dataset.k; renderQ()}};
-$('quit').onclick = () => {const d = S.items.filter(x=>x.checked); if(S.mode==='practice' && d.length){S.items=d; finish()} else {renderHome(); show('vHome')}};
+$('quit').onclick = () => {const d = S.items.filter(x=>x.checked); if(S.mode==='practice' && d.length){S.items=d; S.quit=1; finish()} else {renderHome(); show('vHome')}};
 document.addEventListener('keydown', e => {
   if($('vQuiz').classList.contains('hide') || e.target.tagName==='INPUT' && e.key!=='Enter') return;
   const it = S.items[S.i], q = it.q;
@@ -463,6 +464,7 @@ document.addEventListener('keydown', e => {
 /* ── 결과 ── */
 function finish(){
   const its = S.items, ok = its.filter(x=>x.ok).length, n = its.length, pct = Math.round(ok/n*100);
+  logSession(S.quit ? '중간에 그만둠' : '끝까지 풂');
   show('vRes');
   $('ring').style.setProperty('--p', pct);
   $('sPct').textContent = pct + '점';
@@ -652,9 +654,79 @@ async function savePaper(){
   try{ await dl.save({filename:name, data:fileHTML(P)}); $('exMsg').classList.remove('bad'); $('exMsg').textContent = `"${name}" 파일을 받았어요. 열면 인쇄 창이 떠요. 새 문제로 만들려면 다시 누르세요.`; }
   catch(e){ $('exMsg').classList.add('bad'); $('exMsg').textContent = e && e.code==='declined' ? '파일 받기를 취소했어요. 미리보기의 시험지는 그대로 남아 있어요.' : e && e.code==='rate_limited' ? '잠시 뒤 다시 눌러 주세요.' : '파일을 받지 못했어요. 컴퓨터 브라우저에서 다시 시도해 주세요.'; }
 }
-$('exMake').onclick = () => {makePaper(); showPaper(); savePaper()};
+$('exMake').onclick = () => {makePaper(); showPaper(); savePaper(); if(sync.cfg()) sync.push({kind:'paper', time:stamp(new Date()), subject:SUBJECTS[pref.sub].name, units:unitsOf(pref.sub).map(u=>SUBJECTS[pref.sub].units[u-1]).join(' / '), total:lastPaper?lastPaper.mc.length+lastPaper.wr.length:0})};
 $('exAgain').onclick = () => {if(lastPaper) savePaper()};
 segEN();
+
+/* ── 기록 보내기 (보호자 설정이 있을 때만) ── */
+const sync = {
+  cfg: () => store.get('sync', null),
+  queue: () => store.get('syncq', []),
+  push(rec){ if(!this.cfg()) return; const q=this.queue(); q.push(rec); store.set('syncq', q.slice(-200)); this.flush(); },
+  busy: false,
+  async flush(){
+    const c=this.cfg(); if(!c || this.busy) return; this.busy=true;
+    try{
+      let q=this.queue();
+      while(q.length){
+        await fetch(c.url, {method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({key:c.key, ...q[0]})});
+        q=this.queue(); q.shift(); store.set('syncq', q);
+      }
+    }catch(e){} finally{ this.busy=false; }
+  }
+};
+const pad2 = n => String(n).padStart(2,'0');
+const stamp = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+function logSession(state){
+  if(!S || !sync.cfg()) return;
+  const its = S.items.filter(x=>x.checked), n = its.length; if(!n) return;
+  const ok = its.filter(x=>x.ok).length, now = new Date();
+  const subs = [...new Set(its.map(x=>SUBJECTS[x.q.s].name))].join(', ');
+  const units = [...new Set(its.map(x=>SUBJECTS[x.q.s].units[x.q.u-1]))].join(' / ');
+  sync.push({kind:'session', time:stamp(now), subject:subs, units, mode:S.fromWrong?'오답노트 다시 풀기':S.mode==='test'?'시험 모드':'바로 채점',
+    state, total:S.items.length, done:n, ok, score:Math.round(ok/n*100), minutes:Math.round((now-S.t0)/6000)/10,
+    wrong: its.filter(x=>!x.ok).map(x=>({subject:SUBJECTS[x.q.s].name, unit:SUBJECTS[x.q.s].units[x.q.u-1],
+      q:(x.q.q + (x.q.bx ? ' [' + x.q.bx.replace(/\n/g,' / ') + ']' : '') + (x.q.bogi ? ' <보기> ' + x.q.bogi.map((b,k)=>KOR[k]+'. '+b).join(' / ') : '')).slice(0,600),
+      mine: answerText(x.q, x.ans) || '(빈칸)', answer: correctText(x.q), gen: x.q.g ? '새로 만든 문제' : ''}))});
+}
+/* 보호자 설정 화면: 주소 끝에 #parent 를 붙여 연다 */
+async function sha(t){ const b=await crypto.subtle.digest('SHA-256', new TextEncoder().encode('qb:'+t)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+function parentPanel(){
+  if(location.hash!=='#parent' || $('pp')) return;
+  const c = sync.cfg(), hasPin = !!store.get('ppin', null);
+  const d = document.createElement('div'); d.id='pp';
+  d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:99;display:flex;align-items:center;justify-content:center;padding:16px';
+  d.innerHTML = `<div style="background:#fff;border-radius:16px;padding:24px;max-width:460px;width:100%;font-size:15px;line-height:1.6">
+    <h2 style="margin:0 0 12px;font-size:20px">보호자 설정</h2>
+    <div id="ppLock"><p>${hasPin?'비밀번호를 입력하세요.':'처음이에요. 이 화면을 잠글 비밀번호(숫자 4자리 이상)를 정하세요.'}</p>
+      <input id="ppPin" type="password" inputmode="numeric" style="width:100%;padding:10px;font-size:16px;border:1.5px solid #ccc;border-radius:10px">
+      <p style="margin-top:12px;display:flex;gap:8px"><button class="btn pri" id="ppOk">${hasPin?'열기':'정하기'}</button><button class="btn" id="ppX">닫기</button></p><p id="ppMsg" style="color:#c0392b"></p></div>
+    <div id="ppMain" class="hide">
+      <label>구글 Apps Script 웹 앱 주소<input id="ppUrl" value="${esc(c?.url||'')}" placeholder="https://script.google.com/macros/s/…/exec" style="width:100%;padding:10px;border:1.5px solid #ccc;border-radius:10px;margin:4px 0 10px"></label>
+      <label>비밀 문구 (Apps Script의 KEY와 같게)<input id="ppKey" value="${esc(c?.key||'')}" style="width:100%;padding:10px;border:1.5px solid #ccc;border-radius:10px;margin:4px 0 10px"></label>
+      <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="ppSave">저장하고 시험 기록 보내기</button><button class="btn" id="ppOff">기록 보내기 끄기</button><button class="btn" id="ppClose">닫기</button></p>
+      <p id="ppMsg2" style="color:#555"></p>
+      <p style="color:#888;font-size:13px">이 기기에서 푼 기록만 보내져요. 아이가 다른 기기에서도 푼다면 그 기기에서도 한 번 설정해 주세요. 아직 못 보낸 기록: ${sync.queue().length}개</p></div></div>`;
+  document.body.appendChild(d);
+  const close = () => {d.remove(); history.replaceState(null,'',location.pathname+location.search)};
+  $('ppX').onclick = close; $('ppClose').onclick = close;
+  $('ppOk').onclick = async () => {
+    const v=$('ppPin').value.trim(); if(v.length<4){$('ppMsg').textContent='4자리 이상 입력하세요.'; return;}
+    const h=await sha(v);
+    if(!hasPin) store.set('ppin', h); else if(h!==store.get('ppin')){$('ppMsg').textContent='비밀번호가 달라요.'; return;}
+    $('ppLock').classList.add('hide'); $('ppMain').classList.remove('hide');
+  };
+  $('ppSave').onclick = () => {
+    const url=$('ppUrl').value.trim(), key=$('ppKey').value.trim();
+    if(!/^https:\/\/script\.google\.com\//.test(url) || !key){$('ppMsg2').textContent='주소와 비밀 문구를 확인하세요.'; return;}
+    store.set('sync', {url, key});
+    sync.push({kind:'test', time:stamp(new Date())});
+    $('ppMsg2').textContent='저장했어요. 구글 시트 "풀이 기록" 탭에 "연결 확인" 줄이 생기면 성공이에요.';
+  };
+  $('ppOff').onclick = () => {store.set('sync', null); store.set('syncq', []); $('ppMsg2').textContent='기록 보내기를 껐어요.';};
+}
+addEventListener('hashchange', parentPanel);
+parentPanel(); sync.flush();
 
 renderHome();
 }
