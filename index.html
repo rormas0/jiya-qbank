@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나의 문제은행</title>
+<meta name="claude:search" content="중학교 1학년 사회, 과학, 국어, 수학, 영어, 도덕 단원별 문제를 무작위로 골라 푸는 개인용 문제은행입니다. 과목과 시험 범위(단원 번호), 문제 수를 정하면 OMR 답안지처럼 생긴 화면에서 객관식·OX·단답형 문제를 풀고 바로 채점과 해설을 볼 수 있습니다. 틀린 문제는 오답노트에 모여 다시 풀 수 있고, 시험 범위에 맞춰 학교 시험지 모양의 A4 2단 시험지를 새로 만들어 인쇄할 수 있습니다. 퀴즈, 기출 문제집, 내신 대비 앱과 비슷합니다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Serif+KR:wght@500;700&display=swap">
+<style>
+/* VOICE 차분하지만 힘 있는 시험지. IDEA 학교 시험의 OMR 답안지와 문제지.
+   PICTURE 과목 선택 카드와 OMR 동그라미 마킹 자체가 그림. COLOUR 흰 종이, 먹색, OMR 빨강 선, 과목색(사회 주황·과학 분홍·국어 파랑 = 교재 표지색).
+   TYPE 제목 Black Han Sans, 문제 Noto Serif KR(시험지 명조), 나머지 Pretendard. LAYOUT 위에서 아래로 한 줄기, 900px 이하 한 칼럼. */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#16151a);--paper:light-dark(#ffffff,#1f1e24);--ink:light-dark(#1b1a1f,#efedf2);--mute:light-dark(#6b6873,#a6a2ad);--line:light-dark(#e6e2da,#34323b);--omr:light-dark(#d8433a,#ff6b5f);--omr-soft:light-dark(#fdebe8,#3a2422);--ok:light-dark(#1d7a52,#4fd39a);--ok-soft:light-dark(#e3f4ec,#173327);--soc:#2f9e44;--mat:#f08a24;--sci:#e5559f;--kor:#2f55c8;--eng:#7b4fd6;--mor:#0f9aa8;--c:var(--omr)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+h1,h2,.disp{font-family:"Black Han Sans",Pretendard,sans-serif;font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--c);outline-offset:2px}
+.wrap{max-width:980px;margin:0 auto;padding:0 max(4vw,16px)}
+.btn{min-height:46px;padding:0 20px;border-radius:12px;border:1.5px solid var(--ink);background:var(--paper);font-weight:700}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{border-bottom:2px solid var(--omr);background:var(--paper)}
+.top .wrap{display:flex;align-items:center;gap:14px;min-height:64px;flex-wrap:wrap}
+.top h1{font-size:26px}
+.top .sub{color:var(--mute);font-size:14px}
+.top nav{margin-left:auto;display:flex;gap:8px}
+.top nav button{min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:none;font-size:14px;font-weight:600}
+.top nav button b{color:var(--omr)}
+</style>
+<header class="top"><div class="wrap">
+  <h1>나의 문제은행</h1><span class="sub">중학교 1학년 · 2022 개정</span>
+  <nav><button id="goHome">문제 고르기</button><button id="goWrong">오답노트 <b id="wrongN">0</b></button></nav>
+</div></header>
+
+<!-- ── 시작 화면 ── -->
+<style>
+.home{padding-block:28px 56px}
+.lead{font-size:clamp(30px,5vw,46px);margin-bottom:6px}
+.lead-sub{color:var(--mute);margin:0 0 24px}
+.subs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:900px){.subs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sub-card{position:relative;text-align:left;border:2px solid var(--line);border-radius:18px;padding:18px 18px 16px;background:var(--paper);min-height:148px;display:flex;flex-direction:column;gap:4px;overflow:hidden;transition:transform .15s,border-color .15s}
+.sub-card::after{content:"";position:absolute;right:-28px;top:-28px;width:96px;height:96px;border-radius:50%;background:var(--sc);opacity:.18}
+.sub-card .disp{font-size:28px;color:var(--sc)}
+.sub-card small{color:var(--mute);font-size:13px}
+.sub-card .meter{margin-top:auto;font-size:13px;color:var(--mute)}
+.sub-card .bar{height:6px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}
+.sub-card .bar i{display:block;height:100%;background:var(--sc)}
+.sub-card[aria-pressed=true]{border-color:var(--sc);transform:translateY(-2px);box-shadow:0 8px 0 -2px var(--sc)}
+.panel{margin-top:22px;background:var(--paper);border:1.5px solid var(--line);border-radius:18px;padding:20px}
+.panel h2{font-size:20px;margin-bottom:12px;display:flex;align-items:center;gap:10px}
+.panel h2 .mini{font:600 13px Pretendard,sans-serif;color:var(--mute);margin-left:auto;display:flex;gap:12px}
+.panel h2 .mini button{background:none;border:0;padding:6px 2px;text-decoration:underline;text-underline-offset:3px;color:var(--mute);font-weight:600}
+.rsum{margin:-4px 0 14px;color:var(--mute);font-size:14px}
+.rsum b{color:var(--c)}
+.units{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.unit{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer;font-size:15px}
+.unit input{position:absolute;opacity:0;width:1px;height:1px}
+.unit .dot{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid var(--c);display:grid;place-items:center;color:#fff;font-size:15px;font-weight:900;line-height:1}
+.unit input:checked + .dot{background:var(--c)}
+.unit input:checked + .dot::after{content:"✓"}
+.unit:has(input:checked){border-color:var(--c);background:color-mix(in srgb,var(--c) 7%,transparent)}
+.unit em{font-style:normal;margin-left:auto;color:var(--mute);font-size:13px;white-space:nowrap}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.opt-g h3{margin:0 0 8px;font-size:14px;color:var(--mute);font-weight:600}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:42px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:none;font-size:15px;font-weight:600}
+.seg button[aria-pressed=true]{border-color:var(--c);background:var(--c);color:#fff}
+.go{display:flex;align-items:center;gap:16px;margin-top:20px;flex-wrap:wrap}
+.go .btn.pri{background:var(--c);border-color:var(--c);color:#fff;font-size:18px;min-height:54px;padding:0 30px}
+.go p{margin:0;color:var(--mute);font-size:14px}
+.note{color:var(--mute);font-size:13px;margin-top:22px}
+@media(max-width:700px){.subs{grid-template-columns:1fr}.sub-card{min-height:0;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 12px}.sub-card .meter{flex-basis:100%}.opts{grid-template-columns:1fr}}
+</style>
+<main id="vHome" class="home wrap">
+  <h2 class="lead">오늘은 어떤 과목을 풀까?</h2>
+  <p class="lead-sub">과목을 고르고, 풀고 싶은 단원과 문제 수를 정하면 무작위로 출제해요.</p>
+  <div class="subs" id="subs"></div>
+  <section class="panel">
+    <h2>시험 범위 <span class="mini"><button id="allU">전체 선택</button><button id="noneU">선택 해제</button></span></h2>
+    <p class="rsum" id="rangeMsg"></p>
+    <div class="units" id="units"></div>
+  </section>
+  <section class="panel opts">
+    <div class="opt-g"><h3>문제 수</h3><div class="seg" id="segN"></div></div>
+    <div class="opt-g"><h3>문제 유형</h3><div class="seg" id="segT"></div></div>
+    <div class="opt-g"><h3>풀이 방식</h3><div class="seg" id="segM"></div></div>
+  </section>
+  <div class="go"><button class="btn pri" id="start">문제 풀기 시작</button><p id="avail"></p></div>
+  <style>
+  .exam h2 .mini{font-weight:500}
+  .ex-f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}
+  .ex-f label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
+  .ex-f input{min-height:46px;font:16px Pretendard,sans-serif;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+  .ex-row{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin-bottom:16px}
+  .ex-row h3{margin:0 0 6px;font-size:14px;color:var(--mute);font-weight:600}
+  .chk{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-weight:600}
+  .chk input{width:20px;height:20px;accent-color:var(--c)}
+  .ex-go{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .ex-go .btn.pri{background:var(--c);border-color:var(--c);color:#fff;font-size:17px;min-height:52px}
+  .ex-msg{margin:10px 0 0;font-size:14px;color:var(--mute)}
+  .ex-msg.bad{color:var(--omr);font-weight:600}
+  .pv{margin-top:18px;background:light-dark(#e7e4de,#0e0d11);border-radius:14px;padding:16px;overflow:hidden}
+  .pv .paper{background:#fff;color:#000;width:210mm;min-height:297mm;padding:14mm 12mm 16mm;margin:0 auto;box-shadow:0 2px 14px rgba(0,0,0,.25);transform-origin:top left}
+  .pv .paper .key{margin-top:14mm;padding-top:8mm;border-top:1.5pt dashed #888}
+  .pv-cap{font-size:13px;color:var(--mute);margin:0 0 10px;text-align:center}
+  @media(max-width:700px){.ex-f{grid-template-columns:1fr}}
+  </style>
+  <section class="panel exam">
+    <h2>시험지 만들기 <span class="mini">위에서 고른 과목 · 시험 범위 · 문제 유형으로 출제</span></h2>
+    <div class="ex-f">
+      <label>학교 이름<input id="exSchool" placeholder="예: 한빛중학교"></label>
+      <label>시험 이름<input id="exTitle"></label>
+      <label>학년<input id="exGrade"></label>
+    </div>
+    <div class="ex-row">
+      <div><h3>문항 수</h3><div class="seg" id="segEN"></div></div>
+      <label class="chk"><input type="checkbox" id="exKey" checked>정답과 해설 페이지 붙이기</label>
+    </div>
+    <div class="ex-go"><button class="btn pri" id="exMake">새 시험지 만들고 출력하기</button><button class="btn" id="exAgain" disabled>이 시험지 다시 받기</button></div>
+    <p class="ex-msg" id="exMsg">누를 때마다 문제를 새로 골라 시험지를 만들어요. 받은 파일을 열면 인쇄 창이 바로 떠요(PDF로 저장도 가능).</p>
+    <div class="pv hide" id="pv"><p class="pv-cap">미리보기 · 실제 인쇄는 A4 2단으로 나와요</p><div id="pvIn"><div class="paper" id="paper"></div></div></div>
+  </section>
+  <p class="note">모든 문제는 교재 문제를 옮긴 것이 아니라, 교재 단원과 2022 개정 교육과정에 맞춰 새로 만든 연습 문제예요. 풀이 기록과 오답노트는 이 브라우저에만 저장돼요.</p>
+</main>
+
+<!-- ── 문제 풀이 화면 ── -->
+<style>
+.quiz{padding-block:22px 60px}
+.qhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:var(--mute)}
+.qhead .tag{padding:4px 10px;border-radius:999px;background:var(--c);color:#fff;font-weight:700}
+.qhead .quit{margin-left:auto;background:none;border:0;text-decoration:underline;color:var(--mute);min-height:40px}
+.track{display:flex;gap:4px;margin-bottom:18px;flex-wrap:wrap}
+.track button{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--line);background:var(--paper);font-size:12px;font-weight:700;padding:0;color:var(--mute)}
+.track button.done{border-color:var(--c);color:var(--c)}
+.track button.cur{background:var(--c);border-color:var(--c);color:#fff}
+.track button.r-ok{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.track button.r-no{background:var(--omr-soft);border-color:var(--omr);color:var(--omr)}
+.sheet{background:var(--paper);border:1.5px solid var(--line);border-radius:18px;padding:clamp(20px,4vw,36px);position:relative}
+.sheet::before{content:"";position:absolute;left:0;top:24px;bottom:24px;width:4px;border-radius:0 4px 4px 0;background:var(--c)}
+.qnum{font-family:"Black Han Sans",sans-serif;font-size:44px;color:var(--c);line-height:1}
+.qtype{font-size:13px;color:var(--mute);margin:6px 0 10px}
+.mat{margin:0 0 16px;font-size:16px;line-height:1.65;word-break:keep-all}
+.mat .bx{border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;white-space:pre-line;background:var(--bg)}
+.mat .tw{overflow-x:auto}.mat table{border-collapse:collapse;min-width:100%;font-size:15px}
+.mat td,.mat th{border:1px solid var(--line);padding:6px 8px;text-align:center;white-space:nowrap}.mat th{background:var(--bg);font-weight:600}
+.mat .fig{color:var(--ink);display:flex;justify-content:center}.mat .fig svg{max-width:100%;height:auto}
+.mat .bogi{border:1.5px solid var(--ink);border-radius:4px;padding:16px 14px 10px;position:relative;margin-top:14px}
+.mat .bogi::before{content:"< 보 기 >";position:absolute;top:-11px;left:50%;transform:translateX(-50%);background:var(--paper);padding:0 10px;font-size:14px;font-weight:700}
+.mat .bogi p{margin:0 0 6px;padding-left:1.6em;text-indent:-1.6em}
+.qex{display:inline-block;font-size:12px;font-weight:700;color:var(--c);border:1.5px solid var(--c);border-radius:6px;padding:1px 6px;margin-left:6px}
+.qtext{font-family:"Noto Serif KR",serif;font-size:clamp(18px,2.4vw,21px);line-height:1.7;font-weight:500;margin:0 0 20px;word-break:keep-all}
+.choices{display:grid;gap:8px;padding:0;margin:0;list-style:none}
+.ch{display:flex;align-items:center;gap:14px;width:100%;text-align:left;min-height:52px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;background:none;font-size:17px;line-height:1.45;word-break:keep-all}
+.ch .bub{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--omr);color:var(--omr);display:grid;place-items:center;font-size:14px;font-weight:800;transition:background .12s}
+.ch:hover{border-color:var(--c)}
+.ch.sel{border-color:var(--ink)}
+.ch.sel .bub{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.ch.right{border-color:var(--ok);background:var(--ok-soft)}
+.ch.right .bub{background:var(--ok);border-color:var(--ok);color:#fff}
+.ch.wrong{border-color:var(--omr);background:var(--omr-soft)}
+.ch.wrong .bub{background:var(--omr);color:#fff}
+.ox{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ox .ch{justify-content:center;font-family:"Black Han Sans",sans-serif;font-size:40px;min-height:96px}
+.sa{display:flex;gap:8px;flex-wrap:wrap}
+.sa input{flex:1 1 240px;min-height:52px;font:17px Pretendard,sans-serif;padding:0 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+.sa input.right{border-color:var(--ok);background:var(--ok-soft)}.sa input.wrong{border-color:var(--omr);background:var(--omr-soft)}
+.fb{margin-top:18px;padding:16px 18px;border-radius:12px;border:1.5px solid var(--line)}
+.fb.ok{border-color:var(--ok);background:var(--ok-soft)}.fb.no{border-color:var(--omr);background:var(--omr-soft)}
+.fb strong{display:block;font-size:17px;margin-bottom:4px}
+.fb.ok strong{color:var(--ok)}.fb.no strong{color:var(--omr)}
+.fb p{margin:0;word-break:keep-all}
+.qnav{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+.qnav .grow{flex:1}
+.qnav .btn.pri{background:var(--c);border-color:var(--c);color:#fff}
+.kbd{font-size:12px;color:var(--mute);margin-top:12px}
+@media(max-width:600px){.kbd{display:none}.qnum{font-size:36px}}
+</style>
+<main id="vQuiz" class="quiz wrap hide">
+  <div class="qhead"><span class="tag" id="qTag"></span><span id="qMode"></span><button class="quit" id="quit">그만 풀기</button></div>
+  <div class="track" id="track" aria-label="문항 이동"></div>
+  <article class="sheet">
+    <div class="qnum" id="qNum"></div>
+    <div class="qtype" id="qUnit"></div>
+    <p class="qtext" id="qText"></p>
+    <div class="mat" id="qMat"></div>
+    <div id="qBody"></div>
+    <div id="qFb"></div>
+  </article>
+  <div class="qnav"><button class="btn" id="prev">이전</button><span class="grow"></span><button class="btn pri" id="next">확인</button></div>
+  <p class="kbd">키보드: 숫자 1–5로 보기 선택, O/X 키, Enter로 확인·다음</p>
+</main>
+
+<!-- ── 결과 화면 ── -->
+<style>
+.res{padding-block:26px 60px}
+.score{display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px;align-items:center;background:var(--paper);border:1.5px solid var(--line);border-radius:18px;padding:24px}
+.ring{width:150px;height:150px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--line) 0)}
+.ring div{width:118px;height:118px;border-radius:50%;background:var(--paper);display:grid;place-items:center;text-align:center}
+.ring b{font-family:"Black Han Sans",sans-serif;font-size:40px;font-weight:400;line-height:1}
+.ring small{display:block;color:var(--mute);font-size:13px}
+.score h2{font-size:clamp(24px,4vw,34px);margin-bottom:8px}
+.score p{margin:0 0 14px;color:var(--mute)}
+.ubars{display:grid;gap:8px}
+.ub{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:14px}
+.ub .bar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.ub .bar i{display:block;height:100%;background:var(--c)}
+.ub span:last-of-type{text-align:right;white-space:nowrap;color:var(--mute)}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 26px}
+.acts .btn.pri{background:var(--c);border-color:var(--c);color:#fff}
+.rev{display:grid;gap:10px}
+.rv{background:var(--paper);border:1.5px solid var(--line);border-left:5px solid var(--ok);border-radius:12px;padding:14px 16px}
+.rv.no{border-left-color:var(--omr)}
+.rv .h{display:flex;gap:10px;font-size:13px;color:var(--mute);margin-bottom:4px;flex-wrap:wrap}
+.rv .h b{color:var(--ok)}.rv.no .h b{color:var(--omr)}
+.rv .q{font-family:"Noto Serif KR",serif;margin:0 0 6px;word-break:keep-all}
+.rv .a{font-size:14px;margin:0 0 4px}
+.rv .e{font-size:14px;color:var(--mute);margin:0;word-break:keep-all}
+.rv .rm{margin-left:auto;background:none;border:0;color:var(--mute);text-decoration:underline;font-size:13px;min-height:32px}
+@media(max-width:600px){.score{grid-template-columns:1fr;justify-items:center;text-align:center}.ubars{text-align:left;width:100%}}
+</style>
+<main id="vRes" class="res wrap hide">
+  <section class="score">
+    <div class="ring" id="ring"><div><span><b id="sPct"></b><small id="sRaw"></small></span></div></div>
+    <div><h2 id="sMsg"></h2><p id="sSub"></p><div class="ubars" id="ubars"></div></div>
+  </section>
+  <div class="acts"><button class="btn pri" id="retryWrong">틀린 문제 다시 풀기</button><button class="btn" id="again">같은 조건으로 새로 풀기</button><button class="btn" id="toHome">처음으로</button></div>
+  <h2 style="font-size:22px;margin-bottom:12px">문항별 확인</h2>
+  <div class="rev" id="rev"></div>
+</main>
+
+<!-- ── 오답노트 ── -->
+<main id="vWrong" class="res wrap hide">
+  <h2 class="lead" style="margin-top:4px">오답노트</h2>
+  <p class="lead-sub">틀린 문제가 모여요. 오답노트에서 다시 풀어 맞히면 자동으로 빠져요.</p>
+  <div class="seg" id="wSeg" style="margin-bottom:14px"></div>
+  <div class="acts" style="margin-top:0"><button class="btn pri" id="wStart">오답만 다시 풀기</button><button class="btn" id="wClear">오답노트 비우기</button></div>
+  <div class="rev" id="wList"></div>
+  <div id="wConfirm" class="fb no hide"><strong>오답노트를 모두 지울까요?</strong><p>지운 기록은 되돌릴 수 없어요.</p><div class="qnav"><button class="btn pri" id="wYes" style="background:var(--omr);border-color:var(--omr)">모두 지우기</button><button class="btn" id="wNo">취소</button></div></div>
+</main>
+
+<script src="questions.js"></script>
+<script src="sci_ex.js"></script>
+<script src="mat_ex.js"></script>
+<script src="soc_ex.js"></script>
+<script src="eng_ex.js"></script>
+<script src="mor_ex.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NUM = ['①','②','③','④','⑤','⑥'];
+const KOR = ['ㄱ','ㄴ','ㄷ','ㄹ','ㅁ'];
+function matHTML(q){
+  let h = '';
+  if(q.bx) h += `<div class="bx">${esc(q.bx)}</div>`;
+  if(q.tbl) h += `<div class="tw"><table>${q.tbl.map((r,i)=>`<tr>${r.map(c=>i===0||r===q.tbl[0]?`<th>${esc(c)}</th>`:`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  if(q.svg) h += `<div class="fig">${q.svg}</div>`;
+  if(q.bogi) h += `<div class="bogi">${q.bogi.map((b,i)=>`<p>${KOR[i]}. ${esc(b)}</p>`).join('')}</div>`;
+  return h;
+}
+const COL = {soc:'var(--soc)',sci:'var(--sci)',kor:'var(--kor)',mat:'var(--mat)',eng:'var(--eng)',mor:'var(--mor)'};
+const TYPE = {mc:'객관식',ox:'OX',sa:'단답형'};
+const hash = s => {let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return 'q'+(h>>>0).toString(36)};
+BANK.forEach(q => q.id = hash(q.s + q.q));
+const byId = Object.fromEntries(BANK.map(q => [q.id, q]));
+
+/* 저장(이 브라우저에만) */
+const store = {
+  get(k, d){try{const v=localStorage.getItem('qb-'+k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k, v){try{localStorage.setItem('qb-'+k, JSON.stringify(v))}catch(e){}}
+};
+let wrong = store.get('wrong', {});   // id -> 틀린 횟수
+let stats = store.get('stats', {});   // id -> 1(맞음)/0(틀림) 마지막 결과
+let pref  = store.get('pref', {sub:'soc', units:{}, n:10, t:'all', m:'practice'});
+
+const shuffle = a => {a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const setColor = s => document.documentElement.style.setProperty('--c', COL[s] || 'var(--omr)');
+const show = v => {for(const x of ['vHome','vQuiz','vRes','vWrong']) $(x).classList.toggle('hide', x!==v); scrollTo(0,0)};
+const unitsOf = s => pref.units[s] || SUBJECTS[s].units.map((_,i)=>i+1);
+
+/* ── 시작 화면 ── */
+function renderHome(){
+  setColor(pref.sub);
+  $('subs').innerHTML = Object.entries(SUBJECTS).map(([k,S]) => {
+    const qs = BANK.filter(q=>q.s===k), tried = qs.filter(q=>q.id in stats), ok = tried.filter(q=>stats[q.id]===1).length;
+    const pct = qs.length ? Math.round(ok/qs.length*100) : 0;
+    return `<button class="sub-card" style="--sc:${COL[k]}" data-s="${k}" aria-pressed="${pref.sub===k}">
+      <span class="disp">${esc(S.name)}</span><small>${esc(S.book)}</small>
+      <span class="meter">${qs.length}문제 중 ${ok}문제 정복 · 시도 ${tried.length}<span class="bar"><i style="width:${pct}%"></i></span></span></button>`;
+  }).join('');
+  renderUnits();
+  rangeMsg();
+  seg('segN', [[5,'5'],[10,'10'],[20,'20'],[0,'전부']], 'n');
+  seg('segT', [['all','모두'],['ex','기출 유형'],['mc','객관식'],['ox','OX'],['sa','단답형']], 't');
+  seg('segM', [['practice','바로 채점'],['test','시험 모드']], 'm');
+  updateAvail();
+  $('wrongN').textContent = Object.keys(wrong).filter(id=>byId[id]).length;
+}
+function renderUnits(){
+  const sel = unitsOf(pref.sub);
+  $('units').innerHTML = SUBJECTS[pref.sub].units.map((u,i) => {
+    const n = BANK.filter(q=>q.s===pref.sub && q.u===i+1).length;
+    return `<label class="unit"><input type="checkbox" data-u="${i+1}" ${sel.includes(i+1)?'checked':''}><span class="dot"></span><span>${esc(u)}</span><em>${n}문제</em></label>`;
+  }).join('');
+}
+function fmtRange(us){
+  const r = []; let i = 0;
+  while(i<us.length){let j=i; while(j+1<us.length && us[j+1]===us[j]+1) j++; r.push(i===j ? `${us[i]}` : `${us[i]}~${us[j]}`); i=j+1}
+  return r.join(', ');
+}
+function rangeMsg(){
+  const us = unitsOf(pref.sub), U = SUBJECTS[pref.sub].units, el = $('rangeMsg');
+  if(!us.length) el.textContent = '시험 범위에 들어가는 단원을 체크하세요.';
+  else if(us.length===U.length) el.innerHTML = `<b>전체 범위</b> (${U.length}개 단원)에서 출제해요.`;
+  else el.innerHTML = `출제 범위: <b>${esc(rangeLabel(us))}</b> (${us.length}개 단원)`;
+}
+function rangeLabel(us){const U = SUBJECTS[pref.sub].units; return fmtRange(us).split(', ').map(p => p.split('~').map(n => U[n-1].split('.')[0]).join(' ~ ')).join(', ')}
+function seg(id, items, key){
+  $(id).innerHTML = items.map(([v,l]) => `<button data-v="${v}" aria-pressed="${String(pref[key])===String(v)}">${l}</button>`).join('');
+  $(id).onclick = e => {const b=e.target.closest('button'); if(!b) return; pref[key] = isNaN(+b.dataset.v) ? b.dataset.v : +b.dataset.v; store.set('pref',pref); renderHome()};
+}
+function pool(){
+  const us = unitsOf(pref.sub);
+  return BANK.filter(q => q.s===pref.sub && us.includes(q.u) && (pref.t==='all' || (pref.t==='ex' ? q.ex : q.t===pref.t)));
+}
+function updateAvail(){
+  const p = pool().length, n = pref.n ? Math.min(pref.n, p) : p;
+  $('avail').textContent = p ? `조건에 맞는 문제 ${p}개 중 ${n}개를 무작위로 출제해요.` : '선택한 조건에 맞는 문제가 없어요. 단원이나 유형을 바꿔 보세요.';
+  $('start').disabled = !p;
+  if(typeof updEx==='function') updEx();
+}
+$('subs').onclick = e => {const b=e.target.closest('[data-s]'); if(!b) return; pref.sub=b.dataset.s; store.set('pref',pref); renderHome()};
+$('units').onchange = () => {pref.units[pref.sub] = [...$('units').querySelectorAll('input:checked')].map(x=>+x.dataset.u); store.set('pref',pref); rangeMsg(); updateAvail()};
+$('allU').onclick = () => {delete pref.units[pref.sub]; store.set('pref',pref); renderHome()};
+$('noneU').onclick = () => {pref.units[pref.sub] = []; store.set('pref',pref); renderHome()};
+$('start').onclick = () => {const p = shuffle(pool()); begin(pref.n ? p.slice(0,pref.n) : p, pref.m, SUBJECTS[pref.sub].name)};
+
+/* ── 문제 풀이 ── */
+let S = null; // 현재 세션
+function begin(list, mode, label, fromWrong){
+  if(!list.length) return;
+  S = {mode, label, fromWrong:!!fromWrong, i:0, items:list.map(q => ({q, order: q.t==='mc' ? (q.fix ? q.o.map((_,k)=>k) : shuffle(q.o.map((_,k)=>k))) : null, ans:null, checked:false, ok:null}))};
+  show('vQuiz'); renderQ();
+}
+function isRight(it){
+  const q = it.q, a = it.ans;
+  if(a===null || a==='') return false;
+  if(q.t==='mc') return a===q.a;
+  if(q.t==='ox') return a===q.a;
+  const n = s => String(s).replace(/[\s.·()]/g,'').toLowerCase();
+  return q.a.some(x => n(x)===n(a));
+}
+function answerText(q, v){
+  if(v===null || v==='') return '무응답';
+  if(q.t==='mc') return q.o[v];
+  if(q.t==='ox') return v ? 'O' : 'X';
+  return v;
+}
+function correctText(q){return q.t==='mc' ? q.o[q.a] : q.t==='ox' ? (q.a?'O':'X') : q.a[0]}
+function renderQ(){
+  const it = S.items[S.i], q = it.q, done = it.checked, n = S.items.length;
+  setColor(q.s);
+  $('qTag').textContent = S.label;
+  $('qMode').textContent = (S.mode==='test' ? '시험 모드 · ' : '바로 채점 · ') + `${S.i+1} / ${n}`;
+  $('track').innerHTML = S.items.map((x,k) => {
+    let c = k===S.i ? 'cur' : '';
+    if(k!==S.i){ if(x.checked) c = x.ok ? 'r-ok' : 'r-no'; else if(x.ans!==null && x.ans!=='') c = 'done'; }
+    return `<button class="${c}" data-k="${k}" aria-label="${k+1}번">${k+1}</button>`;
+  }).join('');
+  $('qNum').textContent = String(S.i+1).padStart(2,'0');
+  $('qUnit').textContent = `${SUBJECTS[q.s].units[q.u-1]} · ${TYPE[q.t]}`;
+  $('qText').textContent = q.q;
+  $('qMat').innerHTML = matHTML(q);
+  if(q.ex) $('qText').insertAdjacentHTML('beforeend','<span class="qex">기출 유형</span>');
+  const st = k => !done ? (it.ans===k?'sel':'') : (k===q.a ? 'right' : (it.ans===k ? 'wrong' : ''));
+  if(q.t==='mc'){
+    $('qBody').innerHTML = '<ol class="choices">' + it.order.map((k,pos) =>
+      `<li><button class="ch ${st(k)}" data-k="${k}" ${done?'disabled':''}><span class="bub">${NUM[pos]}</span><span>${esc(q.o[k])}</span></button></li>`).join('') + '</ol>';
+  } else if(q.t==='ox'){
+    $('qBody').innerHTML = `<div class="ox">${[true,false].map(v => `<button class="ch ${st(v)}" data-ox="${v}" ${done?'disabled':''}>${v?'O':'X'}</button>`).join('')}</div>`;
+  } else {
+    $('qBody').innerHTML = `<div class="sa"><input id="saIn" placeholder="답을 입력하세요" autocomplete="off" ${done?'disabled':''} class="${done?(it.ok?'right':'wrong'):''}"></div>`;
+    $('saIn').value = it.ans || '';
+    $('saIn').oninput = e => {it.ans = e.target.value; updNext()};
+    if(!done && matchMedia('(min-width:700px)').matches) $('saIn').focus();
+  }
+  $('qFb').innerHTML = done ? `<div class="fb ${it.ok?'ok':'no'}"><strong>${it.ok?'정답이에요!':'아쉬워요. 정답: '+esc(correctText(q))}</strong><p>${esc(q.e)}</p></div>` : '';
+  $('prev').disabled = S.i===0;
+  updNext();
+}
+function updNext(){
+  const it = S.items[S.i], last = S.i===S.items.length-1, has = it.ans!==null && it.ans!=='';
+  if(S.mode==='practice'){
+    $('next').textContent = !it.checked ? '확인' : (last ? '결과 보기' : '다음 문제');
+    $('next').disabled = !it.checked && !has;
+  } else {
+    $('next').textContent = last ? '제출하고 채점' : '다음';
+    $('next').disabled = false;
+  }
+}
+function check(it){it.checked = true; it.ok = isRight(it); record(it)}
+function record(it){
+  const id = it.q.id; stats[id] = it.ok ? 1 : 0;
+  if(it.ok){ if(S.fromWrong || wrong[id]) delete wrong[id]; } else wrong[id] = (wrong[id]||0) + 1;
+  store.set('stats',stats); store.set('wrong',wrong);
+}
+$('qBody').onclick = e => {
+  const it = S.items[S.i]; if(it.checked) return;
+  const b = e.target.closest('button'); if(!b) return;
+  it.ans = b.dataset.k!==undefined ? +b.dataset.k : b.dataset.ox==='true';
+  renderQ();
+};
+$('next').onclick = () => {
+  const it = S.items[S.i], last = S.i===S.items.length-1;
+  if(S.mode==='practice'){
+    if(!it.checked){check(it); renderQ(); return;}
+    if(last) return finish();
+    S.i++; renderQ();
+  } else {
+    if(last){ const blank = S.items.filter(x=>x.ans===null||x.ans==='').length;
+      if(blank && !S.warned){S.warned=true; $('qFb').innerHTML=`<div class="fb no"><strong>아직 안 푼 문제가 ${blank}개 있어요.</strong><p>그래도 채점하려면 한 번 더 눌러 주세요.</p></div>`; return;}
+      S.items.forEach(check); return finish(); }
+    S.i++; renderQ();
+  }
+};
+$('prev').onclick = () => {if(S.i>0){S.i--; renderQ()}};
+$('track').onclick = e => {const b=e.target.closest('[data-k]'); if(b){S.i=+b.dataset.k; renderQ()}};
+$('quit').onclick = () => {const d = S.items.filter(x=>x.checked); if(S.mode==='practice' && d.length){S.items=d; finish()} else {renderHome(); show('vHome')}};
+document.addEventListener('keydown', e => {
+  if($('vQuiz').classList.contains('hide') || e.target.tagName==='INPUT' && e.key!=='Enter') return;
+  const it = S.items[S.i], q = it.q;
+  if(e.key==='Enter'){ if(!$('next').disabled){e.preventDefault(); $('next').click()} return; }
+  if(it.checked) return;
+  if(q.t==='mc' && /^[1-5]$/.test(e.key) && it.order[+e.key-1]!==undefined){it.ans = it.order[+e.key-1]; renderQ()}
+  if(q.t==='ox' && /^[oOxX]$/.test(e.key)){it.ans = /o/i.test(e.key); renderQ()}
+});
+
+/* ── 결과 ── */
+function finish(){
+  const its = S.items, ok = its.filter(x=>x.ok).length, n = its.length, pct = Math.round(ok/n*100);
+  show('vRes');
+  $('ring').style.setProperty('--p', pct);
+  $('sPct').textContent = pct + '점';
+  $('sRaw').textContent = `${n}문제 중 ${ok}개`;
+  $('sMsg').textContent = pct===100 ? '만점! 완벽해요.' : pct>=80 ? '아주 잘했어요!' : pct>=60 ? '조금만 더 하면 돼요.' : '틀린 문제를 다시 보면서 정리해 봐요.';
+  $('sSub').textContent = `${S.label} · 틀린 ${n-ok}문제는 오답노트에 저장했어요.`;
+  const g = {};
+  for(const x of its){const k = x.q.s+'|'+x.q.u; (g[k] ||= {s:x.q.s,u:x.q.u,n:0,ok:0}).n++; if(x.ok) g[k].ok++;}
+  $('ubars').innerHTML = Object.values(g).sort((a,b)=>a.s.localeCompare(b.s)||a.u-b.u).map(v =>
+    `<div class="ub" style="--c:${COL[v.s]}"><span>${esc(SUBJECTS[v.s].units[v.u-1])}</span><span>${v.ok}/${v.n}</span><span class="bar"><i style="width:${v.ok/v.n*100}%"></i></span></div>`).join('');
+  $('rev').innerHTML = its.map((x,k) => revCard(x.q, k+1, x.ok, answerText(x.q, x.ans))).join('');
+  $('retryWrong').disabled = ok===n;
+  $('wrongN').textContent = Object.keys(wrong).filter(id=>byId[id]).length;
+}
+function revCard(q, num, ok, mine, rm){
+  return `<div class="rv ${ok?'':'no'}" style="--c:${COL[q.s]}"><div class="h">${num?`<b>${num}번 ${ok?'정답':'오답'}</b>`:''}<span>${esc(SUBJECTS[q.s].name)} · ${esc(SUBJECTS[q.s].units[q.u-1])}</span>${rm?`<button class="rm" data-rm="${q.id}">노트에서 빼기</button>`:''}</div>
+  <p class="q">${esc(q.q)}</p>${mine!==null?`<p class="a">내 답: ${esc(mine)}${ok?'':` → 정답: <b>${esc(correctText(q))}</b>`}</p>`:`<p class="a">정답: <b>${esc(correctText(q))}</b></p>`}<p class="e">${esc(q.e)}</p></div>`;
+}
+$('retryWrong').onclick = () => begin(shuffle(S.items.filter(x=>!x.ok).map(x=>x.q)), 'practice', S.label+' · 오답', true);
+$('again').onclick = () => {renderHome(); $('start').click()};
+$('toHome').onclick = () => {renderHome(); show('vHome')};
+
+/* ── 오답노트 ── */
+let wSub = 'all';
+function renderWrong(){
+  setColor(wSub==='all' ? 'x' : wSub);
+  const ids = Object.keys(wrong).filter(id=>byId[id]);
+  const list = ids.map(id=>byId[id]).filter(q => wSub==='all' || q.s===wSub).sort((a,b)=>(wrong[b.id]-wrong[a.id]) || a.s.localeCompare(b.s) || a.u-b.u);
+  $('wSeg').innerHTML = [['all','전체'],...Object.entries(SUBJECTS).map(([k,v])=>[k,v.name])].map(([k,l]) =>
+    `<button data-v="${k}" aria-pressed="${wSub===k}">${esc(l)} ${ids.filter(id=>k==='all'||byId[id].s===k).length}</button>`).join('');
+  $('wList').innerHTML = list.length ? list.map(q => revCard(q, 0, false, null, true).replace('<div class="h">', `<div class="h"><b>${wrong[q.id]}회 틀림</b>`)).join('')
+    : '<div class="fb ok"><strong>오답노트가 비어 있어요.</strong><p>문제를 풀다 틀리면 여기에 모여요.</p></div>';
+  $('wStart').disabled = $('wClear').disabled = !list.length;
+  $('wrongN').textContent = ids.length;
+}
+$('wSeg').onclick = e => {const b=e.target.closest('button'); if(b){wSub=b.dataset.v; renderWrong()}};
+$('wList').onclick = e => {const b=e.target.closest('[data-rm]'); if(b){delete wrong[b.dataset.rm]; store.set('wrong',wrong); renderWrong()}};
+$('wStart').onclick = () => {const ids = Object.keys(wrong).filter(id=>byId[id] && (wSub==='all'||byId[id].s===wSub)); begin(shuffle(ids.map(id=>byId[id])), 'practice', '오답노트', true)};
+$('wClear').onclick = () => $('wConfirm').classList.remove('hide');
+$('wNo').onclick = () => $('wConfirm').classList.add('hide');
+$('wYes').onclick = () => {for(const id of Object.keys(wrong)) if(wSub==='all'||byId[id]?.s===wSub) delete wrong[id]; store.set('wrong',wrong); $('wConfirm').classList.add('hide'); renderWrong()};
+$('goWrong').onclick = () => {renderWrong(); show('vWrong')};
+$('goHome').onclick = () => {renderHome(); show('vHome')};
+
+/* ── 시험지 만들기 ── */
+const PAPER_CSS = `
+.paper{font-family:"Noto Serif KR","Nanum Myeongjo","Batang","AppleMyungjo",serif;font-size:10pt;line-height:1.55;color:#000;word-break:keep-all}
+.paper *{box-sizing:border-box}
+.ph{border:1.5pt solid #000;display:grid;grid-template-columns:1fr auto;margin-bottom:3mm}
+.ph-t{padding:3mm 4mm;border-right:1pt solid #000}
+.ph-t .y{font-size:10pt}
+.ph-t h1{font-family:"Noto Serif KR",serif;font-size:17pt;font-weight:700;margin:1mm 0 0;letter-spacing:-.3pt}
+.ph-t .sc{font-size:10pt;margin-top:1mm}
+.ph table{border-collapse:collapse;font-size:9.5pt;height:100%}
+.ph td,.ph th{border:1pt solid #000;padding:1.2mm 2.6mm;text-align:center;font-weight:400}
+.ph th{background:#f0f0f0}
+.ph tr:first-child>*{border-top:0}.ph tr>*:last-child{border-right:0}.ph tr:last-child>*{border-bottom:0}
+.ph .nm{min-width:26mm}
+.info{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2mm;font-size:9pt;border-bottom:1pt solid #000;padding:0 0 1.5mm;margin-bottom:2mm}
+.guide{font-size:9pt;margin:0 0 4mm;padding:1.6mm 2.5mm;border:.6pt solid #000;background:#fafafa}
+.cols{column-count:2;column-gap:9mm;column-rule:.7pt solid #000}
+.sec{font-family:"Noto Sans KR","Malgun Gothic",sans-serif;font-weight:700;font-size:10pt;border:1pt solid #000;padding:1mm 2.5mm;margin:0 0 3.5mm;break-inside:avoid;break-after:avoid}
+.it{break-inside:avoid;margin:0 0 5.5mm}
+.it .q{display:grid;grid-template-columns:auto 1fr;gap:0 1.6mm}
+.it .n{font-weight:700}
+.it .pt{white-space:nowrap;font-size:9pt}
+.it .u{font-size:7.5pt;color:#555}
+.pm .bx{border:.7pt solid #000;padding:1.6mm 2.4mm;margin:1.6mm 0 0 5mm;white-space:pre-line;font-size:9pt}
+.pm .tw{margin:1.6mm 0 0 5mm;width:calc(100% - 5mm)}.pm table{border-collapse:collapse;font-size:8pt;width:100%;table-layout:fixed}.pm td,.pm th{border:.6pt solid #000;padding:.6mm .5mm;text-align:center;font-weight:400;word-break:keep-all;overflow-wrap:anywhere}.pm th{background:#eee}
+.pm .fig{margin:1.6mm 0 0 5mm;color:#000}.pm .fig svg{width:100%;max-width:70mm;height:auto}
+.pm .bogi{border:.7pt solid #000;margin:3mm 0 0 5mm;padding:3mm 2.4mm 1.4mm;position:relative;font-size:9pt}
+.pm .bogi::before{content:"< 보 기 >";position:absolute;top:-2.2mm;left:50%;transform:translateX(-50%);background:#fff;padding:0 2mm;font-size:8.5pt}
+.pm .bogi p{margin:0 0 1mm;padding-left:1.3em;text-indent:-1.3em}
+.chs.row{display:flex;flex-wrap:wrap;gap:0 5mm}.chs.row li{display:flex;gap:1mm}
+.ph-t .yy{font-size:11pt;margin-top:1mm}
+.bj{border:1pt solid #000;margin:0 0 4mm;text-align:center;font-size:9.5pt}.bj>div{padding:1mm 2mm}.bj-h{border-bottom:.7pt solid #000;font-weight:700;background:#f2f2f2}
+.chs{list-style:none;margin:1.6mm 0 0;padding:0 0 0 5mm}
+.chs li{display:grid;grid-template-columns:auto 1fr;gap:1.4mm;margin:.6mm 0}
+.oxs{margin:1.6mm 0 0 5mm;font-size:10pt}
+.box{margin:2mm 0 0 5mm;border:.7pt solid #000;min-height:11mm;padding:1.2mm 2mm;font-size:8.5pt;color:#444}
+.end{text-align:center;font-weight:700;margin-top:4mm;column-span:all}
+.key{break-before:page}
+.key h2{font-size:14pt;margin:0 0 3mm;border-bottom:1.5pt solid #000;padding-bottom:1.5mm}
+.kt{width:100%;border-collapse:collapse;font-size:9.5pt;margin-bottom:5mm}
+.kt td,.kt th{border:.7pt solid #000;padding:1mm;text-align:center}
+.kt th{background:#f0f0f0;font-weight:400}
+.kx{column-count:2;column-gap:8mm;font-size:9pt}
+.kx p{margin:0 0 2.5mm;break-inside:avoid}
+`;
+const PRINT_CSS = `@page{size:A4;margin:13mm 12mm 15mm;@bottom-center{content:counter(page) " / " counter(pages);font-size:9pt}}
+html,body{margin:0;background:#fff}
+@media screen{body{background:#ddd;padding:20px 0}.paper{width:210mm;min-height:297mm;margin:0 auto;padding:13mm 12mm 15mm;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.25)}.bar{font:14px sans-serif;text-align:center;margin-bottom:12px}}
+@media print{.bar{display:none}}`;
+const st = document.createElement('style'); st.textContent = PAPER_CSS.replace(/\n\./g,'\n.pv .').replace(/\n@/g,'\n@'); document.head.appendChild(st);
+const CIRC = ['①','②','③','④','⑤'];
+let exPref = store.get('exam', {school:'', title:'', grade:'1학년', n:20, key:true});
+let lastPaper = null;
+function defaultTitle(){const d=new Date(), y=d.getFullYear(), m=d.getMonth()+1; return `${m<=2?y-1:y}학년도 ${m>=3&&m<=8?1:2}학기 ${m>=3&&m<=5||m>=9&&m<=10?'중간고사':'기말고사'}`}
+$('exSchool').value = exPref.school; $('exTitle').value = exPref.title || defaultTitle(); $('exGrade').value = exPref.grade; $('exKey').checked = exPref.key;
+for(const id of ['exSchool','exTitle','exGrade']) $(id).oninput = () => {exPref.school=$('exSchool').value; exPref.title=$('exTitle').value; exPref.grade=$('exGrade').value; store.set('exam',exPref)};
+$('exKey').onchange = () => {exPref.key=$('exKey').checked; store.set('exam',exPref); if(lastPaper){lastPaper.key=exPref.key; showPaper()}};
+function segEN(){
+  $('segEN').innerHTML = [10,15,20,25,30].map(v => `<button data-v="${v}" aria-pressed="${exPref.n===v}">${v}</button>`).join('');
+}
+$('segEN').onclick = e => {const b=e.target.closest('button'); if(!b) return; exPref.n=+b.dataset.v; store.set('exam',exPref); segEN(); updEx()};
+function updEx(){
+  const p = pool().length;
+  $('exMake').disabled = !p;
+  $('exMsg').classList.toggle('bad', p>0 && p<exPref.n);
+  if(p && p<exPref.n) $('exMsg').textContent = `시험 범위에 문제가 ${p}개뿐이라 ${p}문항으로 만들어요. 범위를 넓히면 문항 수를 채울 수 있어요.`;
+  else if(p) $('exMsg').textContent = '누를 때마다 문제를 새로 골라 시험지를 만들어요. 받은 파일을 열면 인쇄 창이 바로 떠요(PDF로 저장도 가능).';
+}
+function points(items){
+  const base = items.map(x => x.q.pt || (x.q.t==='mc' ? 3 : 4)), pts = base.slice();
+  let diff = 100 - pts.reduce((a,b)=>a+b,0), guard = 0;
+  const up = base.map((b,i)=>i).sort((a,b)=>base[b]-base[a]), dn = up.slice().reverse();
+  while(diff!==0 && guard++<400){
+    let moved = false;
+    for(const i of (diff>0?up:dn)){ if(diff===0) break; if(diff>0 && pts[i]<5){pts[i]++;diff--;moved=true} else if(diff<0 && pts[i]>3){pts[i]--;diff++;moved=true} }
+    if(!moved) break;
+  }
+  if(diff===0 && pts.every(v=>v>=3&&v<=5)) return pts;
+  return pointsProp(items);
+}
+function pointsProp(items){
+  const w = items.map(x => x.q.t==='mc' ? 1 : 1.5), tot = w.reduce((a,b)=>a+b,0);
+  const raw = w.map(v => v*100/tot), pts = raw.map(Math.floor);
+  let left = 100 - pts.reduce((a,b)=>a+b,0);
+  raw.map((v,i)=>[v-pts[i],i]).sort((a,b)=>b[0]-a[0]).slice(0,left).forEach(([,i])=>pts[i]++);
+  return pts;
+}
+function makePaper(){
+  const all = shuffle(pool()), picked = [...all.filter(q=>q.ex), ...all.filter(q=>!q.ex)].slice(0, exPref.n);
+  const by = (a,b) => a.q.u-b.q.u;
+  const mc = picked.filter(q=>q.t==='mc').map(q=>({q, order:q.fix ? q.o.map((_,k)=>k) : shuffle(q.o.map((_,k)=>k))})).sort(by);
+  const wr = picked.filter(q=>q.t!=='mc').map(q=>({q})).sort(by);
+  const items = [...mc, ...wr], pts = points(items);
+  items.forEach((x,i)=>{x.n=i+1; x.pt=pts[i]});
+  const us = unitsOf(pref.sub);
+  lastPaper = {sub:pref.sub, range: us.length===SUBJECTS[pref.sub].units.length ? '전체 단원' : rangeLabel(us)+' 단원', mc, wr, school:exPref.school.trim(), title:(exPref.title.trim()||defaultTitle()), grade:exPref.grade.trim(), key:exPref.key, made:new Date()};
+}
+function paperHTML(P){
+  const S = SUBJECTS[P.sub], U = S.units;
+  const qHead = x => `<div class="q"><span class="n">${x.n}.</span><span>${esc(x.q.q)} <span class="pt">[${x.pt}점]</span></span></div>`;
+  const mcH = P.mc.map(x => `<div class="it">${qHead(x)}<div class="pm">${matHTML(x.q)}</div><ol class="chs${x.q.o.every(o=>o.length<=9)?' row':''}">${x.order.map((k,i)=>`<li><span>${CIRC[i]}</span><span>${esc(x.q.o[k])}</span></li>`).join('')}</ol></div>`).join('');
+  const wrH = P.wr.map(x => x.q.t==='ox'
+    ? `<div class="it">${qHead({...x, q:{...x.q, q:'다음 설명이 옳으면 O, 틀리면 X를 쓰시오.'}})}<div class="oxs">${esc(x.q.q)}</div><div class="box">답: ( &nbsp; &nbsp; )</div></div>`
+    : `<div class="it">${qHead(x)}<div class="box">답:</div></div>`).join('');
+  const total = P.mc.length + P.wr.length;
+  const head = `<div class="ph"><div class="ph-t"><div class="y">${esc(P.title)}</div><div class="yy">( ${esc(P.grade||'1학년')} ) &nbsp; ( ${esc(S.name)} )과</div>${P.school?`<div class="sc">${esc(P.school)}</div>`:''}</div>
+    <table><tr><th>반</th><th>번호</th><th class="nm">이름</th></tr><tr><td></td><td></td><td></td></tr></table></div>
+    <div class="bj"><div class="bj-h">배 &nbsp; 점 &nbsp; 사 &nbsp; 항</div><div>선택형 ( ${P.mc.length} ) 문항${P.wr.length?`, 서답형 ( ${P.wr.length} ) 문항`:''}(100점), 배점은 각 문항에 표시함 &nbsp;·&nbsp; 시험 범위: ${esc(P.range)}</div></div>`;
+  const body = `<div class="cols">${P.mc.length?'<div class="sec">선택형</div>'+mcH:''}${P.wr.length?'<div class="sec">서답형</div>'+wrH:''}</div><p class="end">― 수고했습니다 ―</p>`;
+  let key = '';
+  if(P.key){
+    const rows = []; for(let i=0;i<P.mc.length;i+=10) rows.push(P.mc.slice(i,i+10));
+    const kt = P.mc.length ? `<table class="kt">${rows.map(r=>`<tr>${r.map(x=>`<th>${x.n}</th>`).join('')}</tr><tr>${r.map(x=>`<td>${CIRC[x.order.indexOf(x.q.a)]}</td>`).join('')}</tr>`).join('')}</table>` : '';
+    const ans = x => x.q.t==='mc' ? CIRC[x.order.indexOf(x.q.a)]+' '+x.q.o[x.q.a] : x.q.t==='ox' ? (x.q.a?'O':'X') : x.q.a[0];
+    key = `<section class="key"><h2>정답 및 해설 · ${esc(S.name)} ${esc(P.title)}</h2>${kt}<div class="kx">${[...P.mc,...P.wr].map(x=>`<p><b>${x.n}. ${esc(ans(x))}</b> <span class="u">${esc(U[x.q.u-1])}</span><br>${esc(x.q.e)}</p>`).join('')}</div></section>`;
+  }
+  return head + body + key;
+}
+function fitPreview(){const pv=$('pvIn'), pp=$('paper'); if($('pv').classList.contains('hide')) return; pp.style.transform=''; const sc=Math.min(1, pv.clientWidth/pp.offsetWidth); pp.style.transform=`scale(${sc})`; pv.style.height=(pp.offsetHeight*sc)+'px'}
+const pvRO = new ResizeObserver(fitPreview); pvRO.observe($('pvIn'));
+function showPaper(){ $('paper').innerHTML = paperHTML(lastPaper); $('pv').classList.remove('hide'); $('exAgain').disabled=false; fitPreview() }
+function fileHTML(P){
+  const clean = v => String(v||'').replace(/["\\\n<>]/g,'');
+  const foot = `@page{@bottom-left{content:"${clean(P.title)}";font-size:8pt}@bottom-right{content:"${clean(P.school)}";font-size:8pt}@bottom-center{content:"(${clean(SUBJECTS[P.sub].name)})과 (${clean(P.grade||'1학년')}) - " counter(page) "면(총 " counter(pages) "면)";font-size:9pt}}`;
+  return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>${esc(SUBJECTS[P.sub].name)} ${esc(P.title)}</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;700&family=Noto+Sans+KR:wght@700&display=swap">
+<style>${PRINT_CSS}${foot}${PAPER_CSS}</style></head><body><div class="bar">인쇄 창이 뜨지 않으면 Ctrl+P(맥은 ⌘+P)를 누르세요. 대상에서 "PDF로 저장"을 고르면 PDF 파일이 됩니다.</div><div class="paper">${paperHTML(P)}</div>
+<script>window.addEventListener('load',()=>{const go=()=>setTimeout(()=>window.print(),300);document.fonts&&document.fonts.ready?document.fonts.ready.then(go):go()})<\/script></body></html>`;
+}
+async function savePaper(){
+  const P = lastPaper, d = P.made, pad = v => String(v).padStart(2,'0');
+  const name = `${SUBJECTS[P.sub].name.replace(/[^0-9A-Za-z가-힣\s.\-]/g,'').trim()} 시험지 ${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.html`;
+  const dl = window.claude && await claude.use('downloads');
+  if(!dl){
+    try{
+      const url = URL.createObjectURL(new Blob([fileHTML(P)],{type:'text/html;charset=utf-8'}));
+      const link = document.createElement('a'); link.href=url; link.download=name; document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url), 10000);
+      $('exMsg').classList.remove('bad'); $('exMsg').textContent = `"${name}" 파일을 받았어요. 열면 인쇄 창이 떠요. 새 문제로 만들려면 다시 누르세요.`;
+    }catch(e){ $('exMsg').classList.add('bad'); $('exMsg').textContent = '파일을 받지 못했어요. 컴퓨터 브라우저에서 다시 시도해 주세요. 아래 미리보기는 그대로 볼 수 있어요.'; }
+    return;
+  }
+  try{ await dl.save({filename:name, data:fileHTML(P)}); $('exMsg').classList.remove('bad'); $('exMsg').textContent = `"${name}" 파일을 받았어요. 열면 인쇄 창이 떠요. 새 문제로 만들려면 다시 누르세요.`; }
+  catch(e){ $('exMsg').classList.add('bad'); $('exMsg').textContent = e && e.code==='declined' ? '파일 받기를 취소했어요. 미리보기의 시험지는 그대로 남아 있어요.' : e && e.code==='rate_limited' ? '잠시 뒤 다시 눌러 주세요.' : '파일을 받지 못했어요. 컴퓨터 브라우저에서 다시 시도해 주세요.'; }
+}
+$('exMake').onclick = () => {makePaper(); showPaper(); savePaper()};
+$('exAgain').onclick = () => {if(lastPaper) savePaper()};
+segEN();
+
+renderHome();
+}
+</script>
+</body>
+</html>
