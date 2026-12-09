@@ -7,6 +7,7 @@ const pick = a => a[Math.floor(Math.random()*a.length)];
 const shuf = a => {a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const gcd = (a,b) => {a=Math.abs(a);b=Math.abs(b);while(b){[a,b]=[b,a%b]}return a};
 const M = '−';
+const eul = n => (n%10===0 || [1,3,6,7,8].includes(n%10)) ? '을' : '를';
 const sn = n => n<0 ? M+(-n) : String(n);           // −3
 const pn = n => n<0 ? `(${M}${-n})` : `(+${n})`;      // (−3), (+3)
 const SUP = {0:'⁰',1:'¹',2:'²',3:'³',4:'⁴',5:'⁵',6:'⁶',7:'⁷',8:'⁸',9:'⁹'};
@@ -56,7 +57,7 @@ add('mat',1,()=>{
 add('mat',1,()=>{
   let s,m,n; do{ s=pick([2,3,4,5,6]); m=pick([2,3,5,6,7,10,11,14,15]); n=s*s*m }while(n>600);
   return mc(`${n}에 가장 작은 자연수 a를 곱하여 어떤 자연수의 제곱이 되게 하려고 한다. a의 값은?`, m, [2,3,5,6,7,10,s,s*m].filter(v=>v!==m), ()=>R(2,15),
-    {e:`${n} = ${s}${sup(2)} × ${m}이므로 지수가 홀수인 ${m}을(를) 한 번 더 곱해야 제곱수가 된다.`});
+    {e:`${n} = ${s}${sup(2)} × ${m}이므로 지수가 홀수인 ${m}${eul(m)} 한 번 더 곱해야 제곱수가 된다.`});
 });
 add('mat',1,()=>{
   let g,x,y; do{ g=pick([3,4,6,8,9,12,15]); x=R(2,7); y=R(2,7); }while(x===y||gcd(x,y)!==1);
