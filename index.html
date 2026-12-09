@@ -685,6 +685,9 @@ function logSession(state){
   const units = [...new Set(its.map(x=>SUBJECTS[x.q.s].units[x.q.u-1]))].join(' / ');
   sync.push({kind:'session', time:stamp(now), subject:subs, units, mode:S.fromWrong?'오답노트 다시 풀기':S.mode==='test'?'시험 모드':'바로 채점',
     state, total:S.items.length, done:n, ok, score:Math.round(ok/n*100), minutes:Math.round((now-S.t0)/6000)/10,
+    items: its.map((x,k)=>({no:k+1, ok:x.ok?'O':'X', subject:SUBJECTS[x.q.s].name, unit:SUBJECTS[x.q.s].units[x.q.u-1],
+      q:(x.q.q + (x.q.bx ? ' [' + x.q.bx.replace(/\n/g,' / ') + ']' : '') + (x.q.bogi ? ' <보기> ' + x.q.bogi.map((b,k)=>KOR[k]+'. '+b).join(' / ') : '')).slice(0,600),
+      mine: answerText(x.q, x.ans) || '(빈칸)', answer: correctText(x.q), gen: x.q.g ? '새로 만든 문제' : ''})),
     wrong: its.filter(x=>!x.ok).map(x=>({subject:SUBJECTS[x.q.s].name, unit:SUBJECTS[x.q.s].units[x.q.u-1],
       q:(x.q.q + (x.q.bx ? ' [' + x.q.bx.replace(/\n/g,' / ') + ']' : '') + (x.q.bogi ? ' <보기> ' + x.q.bogi.map((b,k)=>KOR[k]+'. '+b).join(' / ') : '')).slice(0,600),
       mine: answerText(x.q, x.ans) || '(빈칸)', answer: correctText(x.q), gen: x.q.g ? '새로 만든 문제' : ''}))});
