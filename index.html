@@ -89,7 +89,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid va
   <p class="lead-sub">과목을 고르고, 풀고 싶은 단원과 문제 수를 정하면 무작위로 출제해요.</p>
   <div class="subs" id="subs"></div>
   <section class="panel">
-    <h2>시험 범위 <span class="mini"><button id="allU">전체 선택</button><button id="noneU">선택 해제</button></span></h2>
+    <h2>시험 범위 <span class="mini"><button id="finU">2학기 기말 범위</button><button id="allU">전체 선택</button><button id="noneU">선택 해제</button></span></h2>
     <p class="rsum" id="rangeMsg"></p>
     <div class="units" id="units"></div>
   </section>
@@ -276,6 +276,9 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid va
 <script src="eng_ex.js"></script>
 <script src="mor_ex.js"></script>
 <script src="more.js"></script>
+<script src="final_ms.js"></script>
+<script src="final_smk.js"></script>
+<script src="final_eng.js"></script>
 <script src="gen.js"></script>
 <script>
 {
@@ -294,7 +297,10 @@ function matHTML(q){
 const COL = {soc:'var(--soc)',sci:'var(--sci)',kor:'var(--kor)',mat:'var(--mat)',eng:'var(--eng)',mor:'var(--mor)'};
 const TYPE = {mc:'객관식',ox:'OX',sa:'단답형'};
 const hash = s => {let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return 'q'+(h>>>0).toString(36)};
-BANK.forEach(q => q.id = hash(q.s + q.q));
+{ const used = {};   // 같은 발문의 문제는 지문·보기·선택지까지 넣어 구별 (먼저 나온 문제는 원래 id 유지)
+  BANK.forEach(q => { let id = hash(q.s + q.q);
+    if(used[id]) id = hash(q.s + q.q + '|' + (q.bx||'') + JSON.stringify(q.bogi||'') + JSON.stringify(q.tbl||'') + JSON.stringify(q.o||q.a));
+    used[id] = 1; q.id = id; }); }
 const byId = Object.fromEntries(BANK.map(q => [q.id, q]));
 const regGen = q => {q.id = hash('g' + q.s + q.key); byId[q.id] = q; return q};
 
@@ -337,6 +343,7 @@ function renderHome(){
 }
 function renderUnits(){
   const sel = unitsOf(pref.sub);
+  $('finU').style.display = SUBJECTS[pref.sub].final ? '' : 'none';
   $('units').innerHTML = SUBJECTS[pref.sub].units.map((u,i) => {
     const n = BANK.filter(q=>q.s===pref.sub && q.u===i+1).length;
     return `<label class="unit"><input type="checkbox" data-u="${i+1}" ${sel.includes(i+1)?'checked':''}><span class="dot"></span><span>${esc(u)}</span><em>${n}문제${genHas(pref.sub,i+1)?' <b class="gn">+새 문제</b>':''}</em></label>`;
@@ -374,6 +381,7 @@ function updateAvail(){
 }
 $('subs').onclick = e => {const b=e.target.closest('[data-s]'); if(!b) return; pref.sub=b.dataset.s; store.set('pref',pref); renderHome()};
 $('units').onchange = () => {pref.units[pref.sub] = [...$('units').querySelectorAll('input:checked')].map(x=>+x.dataset.u); store.set('pref',pref); rangeMsg(); updateAvail()};
+$('finU').onclick = () => {const f = SUBJECTS[pref.sub].final; if(f){pref.units[pref.sub] = f.slice(); store.set('pref',pref); renderHome()}};
 $('allU').onclick = () => {delete pref.units[pref.sub]; store.set('pref',pref); renderHome()};
 $('noneU').onclick = () => {pref.units[pref.sub] = []; store.set('pref',pref); renderHome()};
 $('start').onclick = () => {const p = shuffle(pool(true)); begin(pref.n ? p.slice(0,pref.n) : p, pref.m, SUBJECTS[pref.sub].name)};
