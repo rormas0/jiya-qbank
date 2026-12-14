@@ -40,7 +40,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid va
 </style>
 <header class="top"><div class="wrap">
   <h1>나의 문제은행</h1><span class="sub">중학교 1학년 · 2022 개정</span>
-  <nav><button id="goHome">문제 고르기</button><button id="goHist">지난 기록</button><button id="goWrong">오답노트 <b id="wrongN">0</b></button></nav>
+  <nav><button id="goHome">문제 고르기</button><button id="goMex">수학 기출</button><button id="goHist">지난 기록</button><button id="goWrong">오답노트 <b id="wrongN">0</b></button></nav>
 </div></header>
 
 <!-- ── 시작 화면 ── -->
@@ -235,6 +235,14 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid va
 .hi .d{font-size:13px;color:var(--mute);min-width:104px}
 .hi .t{flex:1;word-break:keep-all}.hi .t small{display:block;color:var(--mute);font-size:13px}
 .hi .p{font-weight:700;font-size:18px;color:var(--c);white-space:nowrap}
+.mx-opt{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;margin-top:8px}.mx-opt h3{font-size:15px;margin:0 0 6px}
+.mx-key{display:flex;gap:8px;align-items:center;font-weight:600;min-height:42px}
+.mx-u{margin-top:20px;font-size:17px}.mx-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;margin-top:8px;background:var(--paper)}
+.mx-row label{display:flex;gap:10px;align-items:center;flex:1;min-width:240px;font-weight:600}.mx-row input{width:20px;height:20px}
+.mx-row .pv-b{border:0;background:none;text-decoration:underline;color:var(--mute);min-height:36px}
+.mx-pv{width:100%;padding:8px 4px 2px;font-size:15px}.mx-pv svg{max-width:100%;height:auto;display:block;margin:8px auto}
+.mx-pv table{border-collapse:collapse;margin:8px auto}.mx-pv td{border:1px solid #444;padding:3px 10px;text-align:center}
+.mx-pv ol{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px}
 .rv .rm{margin-left:auto;background:none;border:0;color:var(--mute);text-decoration:underline;font-size:13px;min-height:32px}
 @media(max-width:600px){.score{grid-template-columns:1fr;justify-items:center;text-align:center}.ubars{text-align:left;width:100%}}
 </style>
@@ -249,6 +257,18 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid va
 </main>
 
 <!-- ── 오답노트 ── -->
+<main id="vMex" class="res wrap hide">
+  <h2 class="lead" style="margin-top:4px">수학 기출 유형</h2>
+  <p class="lead-sub">기출문제 22가지 유형을 그대로 따라, 수치만 바꾼 쌍둥이 문제로 시험지를 만들어요. 누를 때마다 다른 수치로 새로 만들어지고, 파워포인트 파일로 받아 바로 인쇄할 수 있어요.</p>
+  <div class="mx-opt">
+    <div><h3>만들기 방식</h3><div class="seg" id="mxMode"><button data-v="exam">실전 시험지 (25문항)</button><button data-v="drill">유형별 3문제씩</button></div></div>
+    <label class="mx-key"><input type="checkbox" id="mxKey" checked> 정답·해설 넣기</label>
+  </div>
+  <div class="acts" style="margin-top:14px"><button class="btn pri" id="mxMake">PPT 시험지 만들기</button><button class="btn" id="mxAll">유형 전체 선택</button><button class="btn" id="mxNone">선택 해제</button></div>
+  <p class="lead-sub" id="mxMsg" style="margin-top:10px"></p>
+  <div id="mxList"></div>
+</main>
+
 <main id="vHist" class="res wrap hide">
   <h2 class="lead" style="margin-top:4px">지난 기록</h2>
   <p class="lead-sub" id="hSub">푼 회차가 날짜순으로 쌓여요. 회차를 누르면 문제마다 맞았는지 다시 볼 수 있어요.</p>
@@ -280,6 +300,9 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid va
 <script src="final_smk.js"></script>
 <script src="final_eng.js"></script>
 <script src="gen.js"></script>
+<script src="mex.js"></script>
+<script src="vendor/pptxgen.bundle.js" defer></script>
+<script src="mexppt.js" defer></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -319,7 +342,7 @@ Object.assign(byId, genq);
 
 const shuffle = a => {a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const setColor = s => document.documentElement.style.setProperty('--c', COL[s] || 'var(--omr)');
-const show = v => {for(const x of ['vHome','vQuiz','vRes','vWrong','vHist']) $(x).classList.toggle('hide', x!==v); scrollTo(0,0)};
+const show = v => {for(const x of ['vHome','vQuiz','vRes','vWrong','vHist','vMex']) $(x).classList.toggle('hide', x!==v); scrollTo(0,0)};
 const unitsOf = s => pref.units[s] || SUBJECTS[s].units.map((_,i)=>i+1);
 
 /* ── 시작 화면 ── */
@@ -562,6 +585,50 @@ function showHist(k){
   scrollTo(0,0);
 }
 $('goHist').onclick = () => {renderHist(); show('vHist')};
+
+/* ── 수학 기출 유형 → PPT 시험지 ── */
+let mx = store.get('mex', {mode:'exam', key:true, off:[]});
+const UNAME = {6:'Ⅵ. 평면도형의 성질 (원과 부채꼴)', 7:'Ⅶ. 입체도형의 성질', 8:'Ⅷ. 자료의 정리와 해석'};
+function renderMex(){
+  setColor('mat');
+  document.querySelectorAll('#mxMode button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===mx.mode));
+  $('mxKey').checked = mx.key;
+  let h='', u=0;
+  [...MEX.TYPES].sort((a,b)=>a.unit-b.unit).forEach(t=>{
+    if(t.unit!==u){ u=t.unit; h+=`<h3 class="mx-u">${UNAME[u]}</h3>`; }
+    h+=`<div class="mx-row"><label><input type="checkbox" data-t="${t.id}" ${mx.off.includes(t.id)?'':'checked'}> ${esc(t.title)}</label><button class="pv-b" data-pv="${t.id}">예시 보기</button><div class="mx-pv hide" id="pv-${t.id}"></div></div>`;
+  });
+  $('mxList').innerHTML=h;
+  $('mxMsg').textContent = '선택한 유형: '+(MEX.TYPES.length-mx.off.length)+'개';
+}
+$('mxMode').onclick=e=>{const b=e.target.closest('button'); if(b){mx.mode=b.dataset.v; store.set('mex',mx); renderMex();}};
+$('mxKey').onchange=()=>{mx.key=$('mxKey').checked; store.set('mex',mx);};
+$('mxAll').onclick=()=>{mx.off=[]; store.set('mex',mx); renderMex();};
+$('mxNone').onclick=()=>{mx.off=MEX.TYPES.map(t=>t.id); store.set('mex',mx); renderMex();};
+$('mxList').onchange=e=>{const c=e.target.closest('[data-t]'); if(!c) return; const id=c.dataset.t;
+  mx.off = c.checked ? mx.off.filter(x=>x!==id) : mx.off.concat(id); store.set('mex',mx); $('mxMsg').textContent='선택한 유형: '+(MEX.TYPES.length-mx.off.length)+'개';};
+$('mxList').onclick=e=>{const b=e.target.closest('[data-pv]'); if(!b) return; const box=$('pv-'+b.dataset.pv);
+  if(!box.classList.contains('hide')){box.classList.add('hide'); b.textContent='예시 보기'; return;}
+  const t=MEX.TYPES.find(x=>x.id===b.dataset.pv), q=MEX.variants(t,1,Date.now()%1e9)[0];
+  box.innerHTML=`<p>${esc(q.q)}</p>${q.fig||''}${q.tbl?'<table>'+q.tbl.map(r=>'<tr>'+r.map(c=>`<td>${esc(c)}</td>`).join('')+'</tr>').join('')+'</table>':''}<ol>${q.o.map((o,k)=>`<li>${'①②③④⑤'[k]} ${esc(o)}</li>`).join('')}</ol><p class="lead-sub">정답 ${'①②③④⑤'[q.a]} · ${q.sol.map(esc).join(' → ')}</p>`;
+  box.classList.remove('hide'); b.textContent='예시 닫기';};
+$('mxMake').onclick=async()=>{
+  const ids=MEX.TYPES.map(t=>t.id).filter(id=>!mx.off.includes(id));
+  if(!ids.length){ $('mxMsg').textContent='유형을 하나 이상 골라 주세요.'; return; }
+  if(!window.PptxGenJS||!window.MEXPPT){ $('mxMsg').textContent='파워포인트 도구를 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.'; return; }
+  $('mxMake').disabled=true; $('mxMsg').textContent='시험지를 만드는 중이에요…';
+  try{
+    const items=MEXPPT.pick(mx.mode, ids, Date.now()%2147483647);
+    const d=new Date(), stamp=`${d.getMonth()+1}월${d.getDate()}일_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}`;
+    const drill=mx.mode==='drill';
+    const pptx=await MEXPPT.build(items,{title:drill?'수학 기출 유형 반복 연습':'2학기 기말고사 대비 수학 실전 시험지', sub:'1학년 수학 · Ⅵ 평면도형 · Ⅶ 입체도형 · Ⅷ 자료의 정리와 해석',
+      note: drill?`유형별 반복 연습 (${items.length}문항)`:`선택형 ${items.length}문항 (100점), 배점은 각 문항에 표시`, footer: drill?'수학 유형 연습':'수학 실전 시험지', key:mx.key});
+    await MEXPPT.save(pptx, `수학_${drill?'유형연습':'기출시험지'}_${stamp}.pptx`);
+    $('mxMsg').textContent=`${items.length}문항짜리 시험지를 받았어요. 다시 누르면 수치가 바뀐 새 시험지가 만들어져요.`;
+  }catch(err){ console.error(err); $('mxMsg').textContent='시험지를 만들지 못했어요. 컴퓨터 브라우저에서 다시 시도해 주세요.'; }
+  $('mxMake').disabled=false;
+};
+$('goMex').onclick=()=>{renderMex(); show('vMex')};
 $('hList').onclick = e => {const b=e.target.closest('[data-h]'); if(b) showHist(+b.dataset.h)};
 $('hBack').onclick = () => {renderHist(); scrollTo(0,0)};
 $('hRetry').onclick = () => {if(!hCur) return; const qs = hCur.items.filter(it=>!it.ok).map(histQ).filter(Boolean); begin(shuffle(qs), 'practice', hCur.label + ' 틀린 문제', true)};
